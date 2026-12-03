@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超級分文神器｜115年公務機關AI卓越應用競賽</title>
+<meta name="description" content="財政部北區國稅局「超級分文神器」─融合規則引擎與機器學習之智慧超自動化分文系統（互動式簡報）">
+<style>
+:root{
+  --navy:#1f3557; --navy-2:#2b4a75; --navy-3:#3d5f8f;
+  --orange:#e8742a; --orange-2:#f39a55; --orange-bg:#fff3ea;
+  --ink:#1b2433; --muted:#5b6678; --line:#d8dee8;
+  --bg:#f4f6f9; --card:#ffffff; --sky:#e7eef8; --green:#2f8f5b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0f1a2b;overflow:hidden}
+body{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+
+/* ---------- stage ---------- */
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{width:1280px;height:720px;position:relative;transform-origin:center center;flex:none}
+.slide{position:absolute;inset:0;background:linear-gradient(160deg,#f8fafc 0%,#eef2f7 100%);padding:46px 60px 40px;
+  opacity:0;visibility:hidden;transform:translateX(40px);transition:opacity .5s ease,transform .5s ease,visibility .5s;overflow:hidden;border-radius:4px}
+.slide.active{opacity:1;visibility:visible;transform:none}
+.slide.past{transform:translateX(-40px)}
+.slide h2{font-size:38px;font-weight:900;letter-spacing:.5px;color:var(--ink);margin-bottom:26px;line-height:1.25}
+.slide h2 .hl{color:var(--orange)}
+.notes{display:none}
+.tag{display:inline-block;font-size:14px;font-weight:700;color:var(--orange);background:var(--orange-bg);border:1px solid #f6c9a6;border-radius:99px;padding:3px 12px;margin-bottom:10px}
+.foot{position:absolute;left:60px;bottom:16px;font-size:13px;color:#98a2b3}
+
+/* fragments */
+.frag{opacity:0;transform:translateY(14px);transition:opacity .45s ease,transform .45s ease}
+.frag.show{opacity:1;transform:none}
+
+/* ---------- chrome ---------- */
+#progress{position:fixed;left:0;top:0;height:4px;background:var(--orange);transition:width .4s ease;z-index:20}
+#bar{position:fixed;right:14px;bottom:12px;display:flex;gap:6px;align-items:center;z-index:20;opacity:.35;transition:opacity .25s}
+#bar:hover,#bar:focus-within{opacity:1}
+#bar button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;height:34px;min-width:34px;padding:0 10px;font-size:14px}
+#bar button:hover{background:rgba(255,255,255,.25)}
+#counter{color:#fff;font-size:14px;min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
+#notesPanel{position:fixed;left:0;right:0;bottom:0;max-height:34vh;overflow:auto;background:rgba(15,26,43,.96);color:#e6ebf2;
+  padding:16px 24px 58px;font-size:16px;line-height:1.75;z-index:15;transform:translateY(100%);transition:transform .3s ease;border-top:3px solid var(--orange)}
+#notesPanel.open{transform:none}
+#notesPanel b{color:var(--orange-2)}
+#overview{position:fixed;inset:0;background:rgba(10,18,32,.95);z-index:30;display:none;padding:40px;overflow:auto}
+#overview.open{display:block}
+#overview h3{color:#fff;font-size:22px;margin-bottom:20px}
+#ovGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+#ovGrid button{background:#1b2a42;border:1px solid #33496b;color:#e6ebf2;text-align:left;border-radius:10px;padding:14px 16px;font-size:15px;line-height:1.5;min-height:92px}
+#ovGrid button:hover,#ovGrid button.cur{border-color:var(--orange);background:#22355a}
+#ovGrid button span{display:block;color:var(--orange-2);font-weight:700;font-size:13px;margin-bottom:4px}
+#help{position:fixed;left:14px;bottom:14px;color:rgba(255,255,255,.5);font-size:12px;z-index:20}
+
+/* ---------- shared components ---------- */
+.card{background:var(--card);border-radius:14px;box-shadow:0 4px 18px rgba(31,53,87,.08);border:1px solid #e4e9f0}
+.ocard{background:#fff;border:2.5px solid var(--orange);border-radius:14px;padding:16px 20px}
+.big{font-weight:900;color:var(--orange);line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:.45em;margin-left:4px}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:10px 18px;font-size:16px;font-weight:700}
+.btn.alt{background:var(--orange)}
+.btn:hover{filter:brightness(1.12)}
+.ico{width:58px;height:58px;flex:none}
+
+/* ---------- S1 title ---------- */
+#s1{display:flex;align-items:center}
+#s1 .lines{position:absolute;left:0;top:90px;width:520px;height:520px}
+#s1 .lines path{stroke-dasharray:600;stroke-dashoffset:600;animation:draw 2.2s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#s1 .txt{margin-left:470px}
+#s1 h1{font-size:54px;font-weight:900;color:var(--navy);line-height:1.25;margin-bottom:16px}
+#s1 .sub{font-size:24px;color:var(--muted);margin-bottom:40px}
+#s1 .meta{border:2px solid var(--navy);padding:16px 22px;font-size:17px;line-height:1.9;display:inline-block;background:#fff}
+
+/* ---------- S2 quadrants ---------- */
+.quad{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;height:560px;position:relative}
+.quad>button{background:none;border:0;text-align:left;padding:18px 34px;border-radius:14px;transition:background .2s}
+.quad>button:hover{background:rgba(255,255,255,.8);box-shadow:0 4px 18px rgba(31,53,87,.08)}
+.quad h3{font-size:25px;font-weight:900;margin-bottom:18px}
+.quad h3 em{font-style:normal;color:var(--orange)}
+.quad p{font-size:20px;line-height:1.6;color:#333}
+.quad .row{display:flex;gap:22px;align-items:center}
+.quad .go{display:block;margin-top:12px;font-size:14px;color:var(--navy-3);font-weight:700}
+.quad .stats{display:flex;gap:26px}
+.quad .stats div{text-align:center;font-size:16px;color:#333}
+.quad .stats .big{font-size:44px;display:block;margin-bottom:6px}
+.quad:before,.quad:after{content:"";position:absolute;background:var(--navy-3)}
+.quad:before{left:50%;top:0;bottom:0;width:2px}
+.quad:after{top:50%;left:0;right:0;height:2px}
+.quad .hub{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:var(--navy);z-index:2;display:flex;align-items:center;justify-content:center}
+
+/* ---------- S3 pain ---------- */
+.pain{position:relative;height:580px}
+.docs{position:absolute;left:0;top:50px;width:330px;height:480px;display:grid;grid-template-columns:repeat(9,1fr);gap:6px;align-content:start}
+.docs i{display:block;height:32px;background:#fff;border:1.5px solid #9aa6b8;border-radius:2px;position:relative;animation:pile .6s ease backwards}
+.docs i:after{content:"";position:absolute;left:4px;right:4px;top:7px;height:12px;background:repeating-linear-gradient(#b9c2cf 0 1.5px,transparent 1.5px 5px)}
+@keyframes pile{from{opacity:0;transform:translateY(-14px)}}
+.docs-label{position:absolute;left:70px;bottom:6px;font-size:22px;font-weight:700;color:var(--navy)}
+.window{position:absolute;left:430px;top:255px;background:var(--navy);color:#fff;font-weight:900;font-size:26px;padding:14px 26px;border-radius:8px;box-shadow:0 0 0 0 rgba(232,116,42,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 22px rgba(232,116,42,0)}100%{box-shadow:0 0 0 0 rgba(232,116,42,0)}}
+.funnel{position:absolute;left:320px;top:150px}
+.units{position:absolute;left:700px;top:215px;display:flex;flex-direction:column;gap:12px}
+.units span{border:1.5px solid #99a4b5;background:#fff;padding:6px 14px;border-radius:6px;font-size:16px;color:#556}
+.units span:nth-child(2){margin-left:60px}.units span:nth-child(3){margin-left:20px}
+.bubble{position:absolute;background:var(--orange);color:#fff;border-radius:12px;padding:14px 20px 14px 70px;font-size:19px;line-height:1.5;width:420px;box-shadow:0 6px 16px rgba(232,116,42,.25)}
+.bubble:before{content:"!";position:absolute;left:18px;top:50%;margin-top:-20px;width:38px;height:38px;border-radius:50%;background:#fff;color:var(--orange);font-weight:900;font-size:24px;display:flex;align-items:center;justify-content:center}
+.bubble b{font-weight:900}
+.b1{left:600px;top:0}.b2{left:740px;top:110px}.b3{left:650px;top:430px}
+
+/* ---------- S4 evolution ---------- */
+.evo{display:grid;grid-template-columns:repeat(3,1fr);gap:0;height:575px}
+.evo>div{display:flex;flex-direction:column;border-top:6px solid #c9d1dc;background:#fff;cursor:pointer;transition:transform .25s,box-shadow .25s}
+.evo>div:nth-child(2){background:#eef2f7}
+.evo>div:nth-child(3){background:var(--navy);color:#fff;border-top-color:var(--orange)}
+.evo>div:hover{transform:translateY(-6px);box-shadow:0 12px 28px rgba(31,53,87,.18);z-index:2}
+.evo .hd{text-align:center;padding:18px 10px;font-size:26px;font-weight:900;line-height:1.35;background:rgba(0,0,0,.04)}
+.evo .hd small{display:block;font-size:20px;font-weight:700}
+.evo .vis{height:170px;display:flex;align-items:center;justify-content:center}
+.evo .meter{margin:0 28px 18px;font-size:15px}
+.evo .meter .track{height:14px;border-radius:7px;background:rgba(127,140,160,.25);overflow:hidden;margin-top:6px}
+.evo .meter .fill{height:100%;width:0;border-radius:7px;background:var(--orange);transition:width 1.4s ease}
+.evo ul{padding:0 28px 0 50px;font-size:19px;line-height:1.55}
+.evo li{margin-bottom:10px}
+
+/* ---------- S5 architecture ---------- */
+.arch{display:flex;align-items:stretch;gap:22px;height:400px}
+.node{border-radius:10px;background:var(--navy);color:#fff;padding:12px 16px;font-size:18px;font-weight:700;text-align:center;line-height:1.4;transition:all .35s;position:relative}
+.node.light{background:#e9edf3;color:var(--ink);border:2px solid #9aa6b8}
+.node.hit{background:var(--navy);border:3px solid var(--orange)}
+.node.on{box-shadow:0 0 0 4px var(--orange),0 0 24px rgba(232,116,42,.6);transform:scale(1.05)}
+.node.miss{box-shadow:0 0 0 4px #c0392b;opacity:.75}
+.node small{display:block;font-weight:400;font-size:15px;opacity:.85}
+.arch .left{display:flex;align-items:center}
+.arch .mid{flex:1;display:flex;flex-direction:column;justify-content:space-around}
+.lane{display:flex;align-items:center;gap:12px}
+.arr{font-size:30px;color:var(--navy);font-weight:900;transition:color .3s}
+.arr.on{color:var(--orange)}
+.arch .right{width:250px;display:flex}
+.arch .right .node{display:flex;flex-direction:column;justify-content:center;font-size:20px}
+.arch .right .node p{font-weight:400;font-size:16px;margin-top:14px;line-height:1.6}
+.ctrl{display:flex;gap:14px;align-items:center;margin-top:28px}
+.ctrl .msg{font-size:18px;color:var(--navy);font-weight:700;min-height:28px}
+
+/* ---------- S6 dev ---------- */
+.split{display:grid;grid-template-columns:1fr 120px 1fr;height:560px}
+.split h3{font-size:30px;font-weight:900;color:#2766b0;text-align:center;margin-bottom:12px}
+.split .ic{display:flex;justify-content:center;margin-bottom:16px}
+.split dl{font-size:20px;line-height:1.6}
+.split dt{font-weight:900;color:#2766b0;margin-top:16px}
+.split .wall{position:relative;display:flex;align-items:center;justify-content:center}
+.split .wall:before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:5px dashed #2766b0}
+.split .wall span{position:relative;background:#fff;border:2.5px solid #2766b0;color:#2766b0;font-weight:900;font-size:20px;padding:8px 10px;border-radius:8px;writing-mode:horizontal-tb}
+
+/* ---------- S7 numbers ---------- */
+#s7{display:flex;flex-direction:column}
+.nums{background:var(--navy);border-radius:14px;padding:30px 40px;display:grid;grid-template-columns:1fr 1fr;gap:18px 50px;color:#fff;flex:none}
+.nums .big{font-size:64px;margin-bottom:10px}
+.nums .white{color:#fff}
+.nums p{font-size:18px;line-height:1.55;color:#d6deea}
+.calc{margin-top:16px;display:flex;gap:26px;align-items:center;background:#fff;border-radius:12px;padding:14px 22px;border:1px dashed #9aa6b8}
+.calc label{font-size:16px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.calc label b{color:var(--ink);font-size:17px}
+.calc input[type=range]{width:180px;accent-color:var(--orange)}
+.calc .out{margin-left:auto;font-size:17px;line-height:1.6;text-align:right}
+.calc .out b{color:var(--orange);font-size:22px}
+.calc .reset{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
+
+/* ---------- S8 value hub ---------- */
+.hubwrap{position:relative;height:580px}
+.hubwrap svg.links{position:absolute;inset:0}
+.hcenter{position:absolute;left:500px;top:30px;width:170px;height:170px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:26px;font-weight:900;line-height:1.35;border:6px solid #fff;box-shadow:0 0 0 3px var(--navy)}
+.persona{position:absolute;width:330px;cursor:pointer}
+.persona .av{width:110px;height:110px;border-radius:50%;background:var(--sky);border:3px solid #9bb3d3;display:flex;align-items:center;justify-content:center;margin-bottom:10px;transition:transform .25s}
+.persona:hover .av,.persona.on .av{transform:scale(1.08);border-color:var(--orange)}
+.persona h4{font-size:24px;font-weight:900;color:#2766b0;margin-bottom:6px}
+.persona p{font-size:19px;line-height:1.55}
+.p1{left:60px;top:70px}.p2{left:880px;top:70px}.p3{left:470px;top:330px}
+.p3 .av{float:left;margin-right:18px}
+
+/* ---------- S9 governance ---------- */
+.fort{display:flex;gap:30px;align-items:center;height:540px}
+.castle{flex:1;background:var(--navy);border-radius:10px;padding:26px;position:relative;margin-top:30px;height:470px}
+.castle:before{content:"";position:absolute;top:-24px;left:30px;right:30px;height:26px;background:repeating-linear-gradient(90deg,var(--navy) 0 56px,transparent 56px 92px);border-radius:6px 6px 0 0}
+.castle .inner{border:10px solid #2c4870;background:#2c4870;border-radius:6px;height:100%;padding:14px 20px}
+.castle .inner>h4{color:#fff;text-align:center;font-size:22px;margin-bottom:16px}
+.castle .boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.castle .boxes div{background:#fff;border-radius:10px;padding:18px 16px;font-size:18px;line-height:1.6;min-height:290px}
+.castle .boxes b{display:block;font-weight:900}
+.chk{display:block;margin:0 auto 14px}
+.ext{width:250px;position:relative}
+.ext .x{position:absolute;left:-60px;top:110px;font-size:110px;color:var(--orange);font-weight:900;line-height:1;cursor:pointer;user-select:none}
+.ext .box{border:3px solid var(--navy);border-radius:10px;background:#fff;text-align:center;overflow:hidden}
+.ext .box h4{background:var(--navy);color:#fff;padding:8px;font-size:20px}
+.ext .box p{padding:16px;font-size:18px;line-height:1.6}
+
+/* ---------- S10 loop ---------- */
+.loop{position:relative;height:570px}
+.loop svg{position:absolute;left:330px;top:10px}
+.lstep{position:absolute;width:300px;cursor:pointer;transition:transform .3s}
+.lstep h4{display:inline-block;background:#2766b0;color:#fff;font-size:21px;padding:6px 16px;border-radius:6px;margin-bottom:8px;transition:background .3s}
+.lstep p{font-size:18px;line-height:1.55}
+.lstep.on{transform:scale(1.06)}
+.lstep.on h4{background:var(--orange)}
+.ls1{left:480px;top:0;text-align:center;width:260px}
+.ls2{left:880px;top:180px;border:2.5px solid #e0e4ea;border-radius:12px;padding:12px 16px;background:#fff}
+.ls2.on{border-color:var(--orange)}
+.ls3{left:470px;top:430px;text-align:center;width:300px}
+.ls4{left:40px;top:180px}
+.lcenter{position:absolute;left:470px;top:180px;width:300px;height:220px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:700;color:var(--navy);line-height:1.6}
+
+/* ---------- S11 modules ---------- */
+.mods{display:flex;gap:40px;height:560px;align-items:center}
+.stack{width:430px;position:relative;height:520px}
+.layer{position:absolute;left:60px;width:280px;height:110px;transform:skewY(-12deg);background:var(--navy-2);border:3px solid #6d8ab5;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;cursor:pointer;transition:all .3s}
+.layer span{transform:skewY(12deg)}
+.layer:hover,.layer.on{background:var(--orange);border-color:#ffd2ad;left:80px}
+.l1{top:20px}.l2{top:150px}.l3{top:280px}
+.layer.base{top:400px;left:0;width:400px;height:110px;background:var(--navy);font-size:24px;cursor:default}
+.layer.base:hover{background:var(--navy);left:0}
+.api{position:absolute;left:350px;font-size:16px;font-weight:700;color:var(--navy-3)}
+.mods .list{flex:1;display:flex;flex-direction:column;gap:20px}
+.mods .ocard{font-size:20px;line-height:1.6;transition:all .3s}
+.mods .ocard b{font-weight:900}
+.mods .ocard.on{background:var(--orange-bg);transform:translateX(-8px)}
+
+/* ---------- S12 rings ---------- */
+.rings{display:flex;gap:30px;align-items:center;height:560px}
+.rsvg{width:520px;height:520px;flex:none}
+.rsvg circle{cursor:pointer;transition:opacity .3s}
+.rsvg .ring.dim{opacity:.35}
+.rinfo{flex:1;display:flex;flex-direction:column;gap:16px}
+.rinfo .it{border-radius:12px;padding:16px 20px;font-size:20px;line-height:1.55;transition:all .3s;border:2px solid transparent}
+.rinfo .it.on{border-color:var(--orange);box-shadow:0 6px 18px rgba(232,116,42,.18)}
+.rinfo .i1{background:#2766b0;color:#fff}
+.rinfo .i2{background:#cfe0f3}
+.rinfo .i3{background:#fff;border-color:#e6e9ee}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.pills span{border:2px solid var(--orange);background:var(--orange-bg);border-radius:99px;padding:3px 12px;font-size:16px;font-weight:700}
+
+/* ---------- S13 team ---------- */
+.team{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.team .ocard{position:relative;padding:50px 38px 40px;min-height:470px;border-width:3px;box-shadow:0 8px 22px rgba(232,116,42,.12)}
+.team .lbl{position:absolute;top:-2px;left:50%;transform:translateX(-50%);background:#fbd9bf;padding:4px 28px;font-weight:900;font-size:18px;border-radius:0 0 12px 12px}
+.team h3{text-align:center;font-size:28px;font-weight:900;margin:20px 0 22px}
+.team p{font-size:22px;line-height:1.85}
+.team .medal{display:block;margin:0 auto}
+.flag{margin-top:24px;background:#fff8e6;border-left:5px solid #e6a700;padding:12px 18px;font-size:16px;line-height:1.6;color:#6b5300;border-radius:6px}
+
+/* ---------- S14 closing ---------- */
+#s14{display:flex;flex-direction:column;justify-content:center;padding:60px 110px}
+#s14 .q{position:relative;z-index:0;font-size:46px;font-weight:900;line-height:1.5;color:var(--navy);padding:20px 40px}
+#s14 .q:before,#s14 .q:after{position:absolute;font-size:220px;color:#d5dae2;font-family:Georgia,serif;line-height:1;z-index:-1;pointer-events:none}
+#s14 .q:before{content:"\201C";left:-50px;top:-50px}
+#s14 .q:after{content:"\201D";right:-30px;bottom:-150px}
+#s14 hr{border:0;border-top:3px solid var(--navy);margin:40px 0 24px}
+#s14 h3{text-align:center;font-size:32px;font-weight:900;color:var(--navy)}
+#s14 .by{text-align:center;font-size:20px;color:var(--muted);margin-top:10px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{
+  html,body{overflow:visible;background:#fff}
+  #viewport{position:static;display:block}
+  #stage{transform:none!important}
+  .slide{position:relative;opacity:1;visibility:visible;transform:none;page-break-after:always;height:720px}
+  .frag{opacity:1;transform:none}
+  #bar,#progress,#notesPanel,#overview,#help{display:none}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="viewport"><div id="stage">
+
+<!-- ============ 1 封面 ============ -->
+<section class="slide" id="s1" data-title="封面：超級分文神器">
+  <svg class="lines" viewBox="0 0 520 520" aria-hidden="true">
+    <g fill="none" stroke-width="3">
+      <path d="M0 140 C120 140 150 230 210 238" stroke="#3d5f8f"/><path d="M0 180 C120 180 150 245 210 248" stroke="#3d5f8f"/>
+      <path d="M0 220 C120 220 160 256 210 258" stroke="#3d5f8f"/><path d="M0 260 L210 268" stroke="#3d5f8f"/>
+      <path d="M0 300 C120 300 160 280 210 278" stroke="#3d5f8f"/><path d="M0 340 C120 340 150 292 210 288" stroke="#3d5f8f"/>
+      <path d="M0 380 C120 380 150 302 210 298" stroke="#3d5f8f"/><path d="M0 100 C120 100 150 220 210 228" stroke="#3d5f8f"/>
+      <path d="M310 240 L360 240 L400 160 L520 160" stroke="#e8742a" stroke-width="5"/>
+      <path d="M310 262 L380 262 L420 210 L520 210" stroke="#e8742a" stroke-width="5"/>
+      <path d="M310 284 L380 284 L420 330 L520 330" stroke="#e8742a" stroke-width="5"/>
+      <path d="M310 306 L360 306 L400 380 L520 380" stroke="#e8742a" stroke-width="5"/>
+    </g>
+    <rect x="210" y="210" width="100" height="110" rx="4" fill="#1f3557"/>
+  </svg>
+  <div class="txt">
+    <div class="tag">115年公務機關AI卓越應用競賽｜卓越實踐組</div>
+    <h1>超級分文神器：<br>驅動國稅局下一代<br>AI 行政革命</h1>
+    <p class="sub">融合規則引擎與機器學習的智慧超自動化分文系統</p>
+    <div class="meta">主責機關：財政部北區國稅局<br>提案團隊：我的神器超給力<br>競賽組別：115年公務機關AI卓越應用競賽（卓越實踐組）</div>
+  </div>
+  <aside class="notes"><b>系統演進沿革：</b>本局「RPA自動化分文系統」於110年上線，112年起導入AI技術持續優化；115年運用生成式AI輔助，改以Python開發智慧分文程式，提升執行效能。系統可於離線內網部署，落實分文作業自動化、標準化及可追溯。</aside>
+</section>
+
+<!-- ============ 2 四大構面 ============ -->
+<section class="slide" id="s2" data-title="四大構面契合競賽標準">
+  <h2>一目了然的卓越實踐：四大構面契合競賽標準</h2>
+  <div class="quad">
+    <button data-goto="5" class="frag">
+      <h3>【服務創新性 25%】<em>混合智慧</em></h3>
+      <div class="row"><svg class="ico" viewBox="0 0 58 58"><rect x="4" y="6" width="22" height="18" rx="3" fill="#8b98ab"/><rect x="32" y="34" width="22" height="18" rx="3" fill="none" stroke="#1f3557" stroke-width="3"/><path d="M15 24v18h15M44 24V12H28" fill="none" stroke="#1f3557" stroke-width="3"/></svg>
+      <p>「規則優先＋AI補強」架構，具備 Agentic AI 自主分流雛形。</p></div>
+      <span class="go">點此查看核心架構 →</span>
+    </button>
+    <button data-goto="7" class="frag">
+      <h3>【AI應用成效 35%】<em>量化實績</em></h3>
+      <div class="stats">
+        <div><span class="big" data-count="57.4" data-dec="1">0<small>萬件</small></span>累積處理公文</div>
+        <div><span class="big" data-count="438">0<small>萬</small></span>節省成本</div>
+        <div><span class="big" data-count="95.81" data-dec="2" data-suffix="%">0</span>實測整體正確率</div>
+      </div>
+      <span class="go">點此查看量化成效 →</span>
+    </button>
+    <button data-goto="9" class="frag">
+      <h3>【治理與風險 20%】<em>零風險防線</em></h3>
+      <div class="row"><svg class="ico" viewBox="0 0 58 58"><path d="M29 4 50 12v16c0 13-9 22-21 26C17 50 8 41 8 28V12z" fill="none" stroke="#1f3557" stroke-width="3"/><path d="M19 29l7 7 13-14" fill="none" stroke="#1f3557" stroke-width="4"/></svg>
+      <p>財稅內網實體隔離訓練，生成式 AI 僅限外網且不接觸真實資料，落實人工最終覆核。</p></div>
+      <span class="go">點此查看資料治理 →</span>
+    </button>
+    <button data-goto="11" class="frag">
+      <h3>【落地擴散性 20%】<em>無痛轉移</em></h3>
+      <div class="row"><svg class="ico" viewBox="0 0 58 58"><g fill="none" stroke="#1f3557" stroke-width="3"><path d="M29 4l10 6v12l-10 6-10-6V10z"/><path d="M14 32l10 6v12l-10 6-10-6V38z"/><path d="M44 32l10 6v12l-10 6-10-6V38z"/></g></svg>
+      <p>100% 開源 Python 自主開發，零商用授權綁定，模組化架構極易跨機關複製。</p></div>
+      <span class="go">點此查看模組化架構 →</span>
+    </button>
+    <div class="hub"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M17 30V16M17 16 8 8M17 16l9-8M8 8v6M8 8h6M26 8v6M26 8h-6"/></svg></div>
+  </div>
+  <aside class="notes">四個區塊可直接點擊，跳到對應的詳細頁面。評分權重（卓越實踐組）：AI應用成效 35 分、服務創新性 25 分、AI治理與風險管理 20 分、落地擴散性 20 分。</aside>
+</section>
+
+<!-- ============ 3 痛點 ============ -->
+<section class="slide" id="s3" data-title="業務痛點：單一人工窗口成為瓶頸">
+  <h2>每日海量公文湧入，單一人工窗口成為效能瓶頸</h2>
+  <div class="pain">
+    <div class="docs" id="docs"></div>
+    <div class="docs-label">海量公文</div>
+    <svg class="funnel" width="120" height="260" viewBox="0 0 120 260" aria-hidden="true"><path d="M0 0 C60 0 70 115 120 115 M0 260 C60 260 70 145 120 145" fill="none" stroke="#1f3557" stroke-width="3"/><path d="M10 130h100" stroke="#1f3557" stroke-width="3" marker-end="url(#ah)"/><defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1f3557"/></marker></defs></svg>
+    <div class="window">單一收文窗口</div>
+    <svg style="position:absolute;left:640px;top:240px" width="70" height="90" aria-hidden="true"><path d="M0 30 L65 0 M0 30 L65 40 M0 30 L65 80" stroke="#8090a6" stroke-width="2" stroke-dasharray="6 5" fill="none"/></svg>
+    <div class="units"><span>各業務組別</span><span>各業務組別</span><span>各業務組別</span></div>
+    <div class="bubble b1 frag"><b>耗時易誤：</b>仰賴人工逐件閱讀、高度依賴個人經驗，新進人員易錯分。</div>
+    <div class="bubble b2 frag"><b>流轉延遲：</b>判斷時間長導致公文派送延宕，直接影響民眾申辦時效。</div>
+    <div class="bubble b3 frag"><b>系統僵化：</b>現行公文系統無自動分文功能，跨五區國稅局增修系統極度困難。</div>
+  </div>
+  <aside class="notes"><b>業務痛點：</b>各國稅局現行多配置單一公文收文窗口，每日需由承辦人逐件閱讀大量來文內容，再判斷並分送至相關組（課）。人力有限且新進人員可能尚未熟悉業務，易因判斷時間過長或人為疏失，造成錯分、延遲分文。現行公文系統無自動分文功能，系統增修需經財政資訊中心、五地區國稅局及各縣市地方稅務局均同意，無法即時因應業務所需。（按「下一頁」逐一顯示三個痛點）</aside>
+</section>
+
+<!-- ============ 4 演進 ============ -->
+<section class="slide" id="s4" data-title="分文系統進化矩陣">
+  <h2>從純人工到智慧代理：分文系統的進化矩陣</h2>
+  <div class="evo">
+    <div class="frag">
+      <div class="hd">導入前<small>（100%人工判讀）</small></div>
+      <div class="vis"><svg width="150" height="140" viewBox="0 0 150 140"><g fill="#fff" stroke="#555" stroke-width="2"><rect x="10" y="80" width="40" height="50" transform="rotate(-15 30 105)"/><rect x="100" y="80" width="40" height="50" transform="rotate(12 120 105)"/><rect x="45" y="95" width="60" height="38"/></g><circle cx="75" cy="45" r="22" fill="#fff" stroke="#555" stroke-width="2"/><path d="M58 30q-6-14 4-20M92 30q6-14-4-20M66 18q4-12 9-14M84 18q-4-12-9-14" stroke="#555" stroke-width="2" fill="none"/><path d="M68 55q7-6 14 0" stroke="#555" stroke-width="2" fill="none"/></svg></div>
+      <div class="meter">自動化涵蓋率 <b>0%</b><div class="track"><div class="fill" data-w="2"></div></div></div>
+      <ul><li>收文人員逐件閱讀判斷</li><li>耗時長、覆蓋率 0%、自動化程度 0%</li></ul>
+    </div>
+    <div class="frag">
+      <div class="hd">110-111年<small>（早期 RPA 導入）</small></div>
+      <div class="vis"><svg width="140" height="140" viewBox="0 0 140 140"><g transform="translate(55 70)"><circle r="40" fill="#3b3f46"/><circle r="18" fill="#eef2f7"/><g fill="#3b3f46"><rect x="-8" y="-52" width="16" height="16"/><rect x="-8" y="36" width="16" height="16"/><rect x="-52" y="-8" width="16" height="16"/><rect x="36" y="-8" width="16" height="16"/></g></g><rect x="70" y="45" width="45" height="58" fill="#fff" stroke="#3b3f46" stroke-width="3"/><circle cx="110" cy="100" r="14" fill="none" stroke="#3b3f46" stroke-width="5"/><path d="M120 110l12 12" stroke="#3b3f46" stroke-width="6"/></svg></div>
+      <div class="meter">自動化涵蓋率 <b>約 50%</b><div class="track"><div class="fill" data-w="50"></div></div></div>
+      <ul><li>僅能依賴固定關鍵字處理</li><li>涵蓋率僅約 50%，其餘半數仍須人工介入，效能受限</li></ul>
+    </div>
+    <div class="frag">
+      <div class="hd">112-115年<small>（超級分文神器）</small></div>
+      <div class="vis"><svg width="170" height="150" viewBox="0 0 170 150"><circle cx="85" cy="75" r="62" fill="none" stroke="#e8742a" stroke-width="2" opacity=".6"/><circle cx="85" cy="75" r="40" fill="#2b4a75" stroke="#f39a55" stroke-width="3"/><text x="85" y="86" text-anchor="middle" font-size="30" font-weight="900" fill="#fff">AI</text><g fill="#f39a55"><circle cx="85" cy="13" r="6"/><circle cx="147" cy="75" r="6"/><circle cx="85" cy="137" r="6"/><circle cx="23" cy="75" r="6"/><circle cx="129" cy="31" r="5"/><circle cx="41" cy="119" r="5"/></g></svg></div>
+      <div class="meter">自動化涵蓋率 <b>100%</b><div class="track"><div class="fill" data-w="100"></div></div></div>
+      <ul><li>全面升級！導入 Python 智慧分文程式</li><li>結合機器學習與生成式 AI 輔助開發</li><li>涵蓋率 100%，系統自動完成判斷與派送</li></ul>
+    </div>
+  </div>
+  <aside class="notes"><b>導入前：</b>公文須由收文人員逐件閱讀、判斷並分送承辦單位，耗時且易受經驗影響；初期導入RPA後，僅能依固定關鍵字處理近50%案件，其餘仍須人工介入。<b>導入後：</b>改採「規則優先、AI補強」模式：規則先行處理明確案件，其餘由AI模型預測承辦單位，再由程式自動完成分文。上線時程：110年9月導入RPA；112年起導入AI；115年改以Python自行開發智慧分文程式。</aside>
+</section>
+
+<!-- ============ 5 架構 ============ -->
+<section class="slide" id="s5" data-title="核心技術架構：規則與AI雙軌分工">
+  <h2>核心技術架構：規則引擎與AI模型的精準雙軌分工</h2>
+  <div class="arch">
+    <div class="left"><div class="node" id="n1">Step 1：匯入<small>（接收電子公文）</small></div></div>
+    <div class="arr" id="a0" style="align-self:center">→</div>
+    <div class="mid">
+      <div>
+        <div class="lane">
+          <div class="node" id="n2">Step 2：第一道防線<small>（規則引擎）</small></div>
+          <div class="arr" id="a1">→</div>
+          <div class="node hit" id="n3">命中：直接分文<small>（規則正確率 99.30%）</small></div>
+        </div>
+        <div style="font-size:16px;margin-top:8px;font-weight:700;color:var(--muted)">比對「來文機關＋主旨」</div>
+      </div>
+      <div>
+        <div class="node light" id="n4" style="margin-bottom:12px;background:var(--navy-2);color:#fff;border:0">Step 3：第二道防線（AI 預測模型）—— 規則未命中時啟動</div>
+        <div class="lane">
+          <div class="node light" id="n5">中文斷詞</div><div class="arr" id="a2">→</div>
+          <div class="node light" id="n6">TF-IDF<small>特徵擷取</small></div><div class="arr" id="a3">→</div>
+          <div class="node light" id="n7">Linear SVM<small>預測承辦單位</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="arr" id="a4" style="align-self:center">→</div>
+    <div class="right"><div class="node" id="n8">Step 4：自主分流<small>（Agentic AI 雛形）</small><p>程式自動控管串接，直接銜接既有公文系統執行派送，無需人工介入。</p></div></div>
+  </div>
+  <div class="ctrl">
+    <button class="btn" id="runHit">▶ 模擬：規則命中</button>
+    <button class="btn alt" id="runMiss">▶ 模擬：規則未命中 → AI 預測</button>
+    <span class="msg" id="archMsg">點選按鈕，觀看一件公文的分文路徑</span>
+  </div>
+  <aside class="notes"><b>混合分文架構：</b>系統採「規則優先、模型補充」：先以「來文機關＋主旨」比對業務規則，命中者直接分文；未命中者，再經中文斷詞與TF-IDF擷取主旨特徵，由Linear SVM模型預測承辦單位。各單位可依業務特性自訂規則。整體流程由自行開發之程式控管與串接，銜接既有公文系統，無須大幅修改原系統。<b>成效：</b>115年1萬筆未參與訓練之新資料實測，整體分文正確率 95.81%，其中規則判斷正確率 99.30%。</aside>
+</section>
+
+<!-- ============ 6 開發模式 ============ -->
+<section class="slide" id="s6" data-title="資料驅動且安全合規的開發模式">
+  <h2>資料驅動的精準預測與安全合規的開發模式</h2>
+  <div class="split">
+    <div class="frag">
+      <h3>模型訓練與驗證（內網）</h3>
+      <div class="ic"><svg width="90" height="90" viewBox="0 0 90 90" fill="none" stroke="#1b2433" stroke-width="3"><ellipse cx="38" cy="16" rx="26" ry="8"/><path d="M12 16v44c0 4 12 8 26 8M64 16v22M12 38c0 4 12 8 26 8s26-4 26-8"/><rect x="50" y="52" width="30" height="24" rx="3" fill="#1b2433"/><path d="M56 52v-6a9 9 0 0 1 18 0v6"/></svg></div>
+      <dl><dt>數據基底：</dt><dd>萃取 114 年 13 萬餘筆歷史公文作為訓練集，經多種演算法比較擇優，驗證正確率達 97.42%。</dd>
+      <dt>雙波測試確保品質：</dt><dd>先以 115 年分文結果進行第一波測試，再由人工進行第二波測試，通過後始正式上線。</dd></dl>
+    </div>
+    <div class="wall"><span>實體<br>隔離</span></div>
+    <div class="frag">
+      <h3>生成式 AI 開發輔助（外網）</h3>
+      <div class="ic"><svg width="90" height="90" viewBox="0 0 90 90" fill="none" stroke="#1b2433" stroke-width="3"><path d="M22 58a16 16 0 0 1 2-32 22 22 0 0 1 42 6 13 13 0 0 1 0 26z"/><rect x="32" y="34" width="26" height="18" rx="3"/><text x="45" y="47" font-size="10" text-anchor="middle" fill="#1b2433" stroke="none" font-weight="700">API</text><path d="M45 58v14M30 72h30"/></svg></div>
+      <dl><dt>嚴格限制：</dt><dd>生成式 AI 僅於外網輔助撰寫 Python 程式碼。</dd>
+      <dt>資料保護：</dt><dd>僅輸入「模擬資料」，絕不處理或接觸任何真實公文內容。</dd></dl>
+    </div>
+  </div>
+  <aside class="notes"><b>安全開發驗證─雙波測試：</b>外網以模擬資料開發工具，再以最小必要資料於實體隔離內網訓練真實知識庫；先以115年分文結果進行第一波測試，再由人工進行第二波測試，通過後始正式上線。<b>模型：</b>以114年13萬餘筆歷史公文訓練，經多種演算法比較擇優，驗證正確率 97.42%。</aside>
+</section>
+
+<!-- ============ 7 量化 ============ -->
+<section class="slide" id="s7" data-title="量化成效：時間與成本雙降">
+  <h2>突破傳統效能極限：時間與成本的雙重下降</h2>
+  <div class="nums">
+    <div><div class="big white" data-count="57.4" data-dec="1" data-suffix=" 萬件">0</div><p>112年6月至115年10月累計處理之電子公文總數，系統長期穩定運作。</p></div>
+    <div><div class="big" data-count="95.81" data-dec="2" data-suffix="%">0</div><p>115年度以未參與訓練之 1 萬筆新資料實測，達成的整體分文正確率。</p></div>
+    <div><div class="big" data-count="14350" data-prefix="節省 " data-suffix=" 小時">0</div><p>以傳統人工每件約 1.5 分鐘估算，大幅減少無謂的行政作業時間。</p></div>
+    <div><div class="big" data-count="438" data-prefix="省下 " data-suffix=" 萬元">0</div><p>以時薪 305 元計算的人力成本節約，讓寶貴人力回歸高價值業務。</p></div>
+  </div>
+  <div class="calc">
+    <strong style="font-size:17px;color:var(--navy)">🧮 效益試算</strong>
+    <label>每件人工分文時間 <b><span id="cMinV">1.5</span> 分鐘</b><input type="range" id="cMin" min="0.5" max="5" step="0.1" value="1.5"></label>
+    <label>時薪 <b><span id="cWageV">305</span> 元</b><input type="range" id="cWage" min="183" max="600" step="1" value="305"></label>
+    <button class="reset" id="cReset">還原提案假設</button>
+    <div class="out">574,000 件 → 節省 <b id="cHrs">14,350</b> 小時<br>約節省 <b id="cCost">438</b> 萬元人力成本</div>
+  </div>
+  <aside class="notes"><b>量化成效─時間成本雙降：</b>112年6月導入自動化分文至115年10月底，累計分文57.4萬件電子公文。以傳統人工每件約需1.5分鐘估算，累計減少約14,350小時作業時間；以時薪305元計算，累計約節省438萬元人力成本（14,350 × 305 ≒ 437.7萬元）。下方試算器可即時調整每件分鐘數與時薪，回應評審「假設是否合理」的提問。</aside>
+</section>
+
+<!-- ============ 8 受益對象 ============ -->
+<section class="slide" id="s8" data-title="受益對象：全方位擴散的服務價值">
+  <h2>從收文台到民眾端：全方位擴散的服務價值</h2>
+  <div class="hubwrap">
+    <svg class="links" width="1160" height="580" aria-hidden="true"><g stroke="#2b4a75" stroke-width="3"><path d="M230 115H500M670 115H950M585 200V330"/></g></svg>
+    <div class="hcenter">AI智慧<br>分文系統</div>
+    <div class="persona p1 frag">
+      <div class="av"><svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="30" r="15" fill="#fff" stroke="#1f3557" stroke-width="2.5"/><path d="M28 24q12-14 24 0" fill="#9aa6b8"/><circle cx="34" cy="31" r="3.5" fill="none" stroke="#1f3557" stroke-width="1.5"/><circle cx="46" cy="31" r="3.5" fill="none" stroke="#1f3557" stroke-width="1.5"/><path d="M14 76q4-26 26-26t26 26" fill="#fff" stroke="#1f3557" stroke-width="2.5"/></svg></div>
+      <h4>收文人員（減壓）</h4><p>大幅降低逐字判讀的認知疲勞與人工負擔，免除錯分與延誤壓力。</p>
+    </div>
+    <div class="persona p2 frag">
+      <div class="av"><svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="30" r="15" fill="#fff" stroke="#1f3557" stroke-width="2.5"/><path d="M26 26q4-14 28-4" fill="#1f3557"/><path d="M14 76q4-26 26-26t26 26" fill="#1f3557"/><path d="M40 52l-4 8 4 14 4-14z" fill="#fff"/></svg></div>
+      <h4>業務承辦人（加速）</h4><p>公文即時、精準地進入正確組別，縮短公文流轉與等待時間。</p>
+    </div>
+    <div class="persona p3 frag" style="width:520px">
+      <div class="av"><svg width="80" height="80" viewBox="0 0 80 80"><circle cx="40" cy="30" r="15" fill="#fff" stroke="#1f3557" stroke-width="2.5"/><path d="M25 26q6-16 30-2" fill="#7a5a3a"/><path d="M14 76q4-26 26-26t26 26" fill="#4d8ed0"/><path d="M62 40l6-14" stroke="#1f3557" stroke-width="5" stroke-linecap="round"/></svg></div>
+      <h4>洽辦民眾（升級）</h4><p>案件流轉加速，直接提升民眾申辦案件的處理時效與整體政府服務品質。</p>
+    </div>
+  </div>
+  <aside class="notes"><b>受益對象：</b>本案受益對象為國稅局業務同仁，亦含洽辦業務之民眾。1.減輕人力負擔：AI智慧分文可大幅降低人工判讀負擔，減少錯分與延誤，並將人力轉投入高價值業務。2.加速案件處理：申請案件及來文可更快進入正確承辦單位，縮短處理與等待時間。3.可跨單位推廣：採彈性架構，可依各機關業務特性調整。</aside>
+</section>
+
+<!-- ============ 9 資料治理 ============ -->
+<section class="slide" id="s9" data-title="資料治理：實體隔離與最小必要原則">
+  <h2>堅若磐石的資料治理：實體隔離與最小必要原則</h2>
+  <div class="fort">
+    <div class="castle"><div class="inner">
+      <h4>財稅內網（100% 執行與訓練）</h4>
+      <div class="boxes">
+        <div class="frag"><svg class="chk" width="60" height="44"><path d="M6 22l16 16L54 6" fill="none" stroke="#e8742a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><b>實體隔離：</b>模型開發、訓練、分文運算全數於內網離線部署，不對外提供服務。</div>
+        <div class="frag"><svg class="chk" width="60" height="44"><path d="M6 22l16 16L54 6" fill="none" stroke="#e8742a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><b>最小必要資料：</b>訓練僅取「文號、單位、日期、主旨」，絕對不含公文說明及附件。</div>
+        <div class="frag"><svg class="chk" width="60" height="44"><path d="M6 22l16 16L54 6" fill="none" stroke="#e8742a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><b>日誌追溯：</b>留存模型版本、訓練期間與分文紀錄，結果完全可回溯重現。</div>
+      </div>
+    </div></div>
+    <div class="ext">
+      <div class="x" title="資料不出內網">✕</div>
+      <div class="box"><h4>外部網路</h4><p>外部生成式 AI 僅用於輸入模擬資料寫程式，工具與資料完全脫鉤。</p></div>
+    </div>
+  </div>
+  <aside class="notes"><b>資料治理及法遵機制：</b>1.法遵依據：依《人工智慧基本法》、《個人資料保護法》及「行政院及所屬機關(構)使用生成式AI參考指引」辦理。2.最小必要：訓練資料僅取用文號、單位、日期及主旨。3.資料不出內網：模型訓練及運算均於實體隔離之財稅內網完成。4.可追溯：留存模型版本、訓練期間及分文紀錄。5.定期檢討：定期以新資料再訓練，並檢討誤判案件及分文規則。</aside>
+</section>
+
+<!-- ============ 10 防偏誤迴圈 ============ -->
+<section class="slide" id="s10" data-title="負責任的AI：人機協作防偏誤迴圈">
+  <h2>負責任的 AI：人機協作與持續進化的防偏誤迴圈</h2>
+  <div class="loop">
+    <svg width="560" height="560" viewBox="0 0 560 560" aria-hidden="true">
+      <defs><marker id="lh" markerUnits="userSpaceOnUse" markerWidth="34" markerHeight="34" refX="10" refY="17" orient="auto"><path d="M0 0L34 17L0 34z" fill="#4d84c4"/></marker></defs>
+      <g fill="none" stroke="#7fa6d6" stroke-width="16" stroke-linecap="round" opacity=".55">
+        <path d="M360 70 A230 230 0 0 1 480 210" marker-end="url(#lh)"/>
+        <path d="M480 330 A230 230 0 0 1 380 470" marker-end="url(#lh)"/>
+        <path d="M170 480 A230 230 0 0 1 60 330" marker-end="url(#lh)"/>
+        <path d="M70 200 A230 230 0 0 1 180 70" marker-end="url(#lh)"/>
+      </g>
+    </svg>
+    <div class="lstep ls1" data-i="0"><h4>1. AI 輔助分派</h4><p>系統預測結果不作為行政處分依據，僅供內部分派。</p></div>
+    <div class="lstep ls2" data-i="1"><h4>2. 各桌承接覆核</h4><p>登入及結果由各登記桌承接人員承接，人類把關最終判斷。</p></div>
+    <div class="lstep ls3" data-i="2"><h4>3. 誤分退回機制</h4><p>若發生錯分，可立即退回總收文重新分派，由人工覆核修正。</p></div>
+    <div class="lstep ls4" data-i="3"><h4>4. 回填再訓練</h4><p>定期檢視錯分案件，將更正結果與新資料回填重新訓練模型，持續降低偏誤風險。</p></div>
+    <div class="lcenter" id="lcenter">AI 是「分文輔助工具」<br>人員負最終判斷責任</div>
+  </div>
+  <aside class="notes"><b>AI治理與風險管理：</b>1.人工覆核機制：AI僅協助總收文分文，誤分可退回重新分派，由人工覆核修正；AI結果僅供內部分派，不直接作成行政決定。2.偏誤防範監測：定期檢視錯分案件與模型準確率，並將更正結果回填再訓練。3.資安與程式管理：開發、訓練及執行均於財稅內網實體隔離環境辦理；採權限控管、日誌留存及敏感資料保護。（迴圈會自動輪播，也可點選任一步驟）</aside>
+</section>
+
+<!-- ============ 11 模組化 ============ -->
+<section class="slide" id="s11" data-title="高擴充性的模組化開源架構">
+  <h2>為跨機關擴散而生：高擴充性的模組化開源架構</h2>
+  <div class="mods">
+    <div class="stack">
+      <div class="layer l1" data-m="0"><span>✔ 分文規則</span></div>
+      <div class="api" style="top:120px">⇵ API</div>
+      <div class="layer l2" data-m="0"><span>✔ AI 模型</span></div>
+      <div class="api" style="top:250px">⇵ API</div>
+      <div class="layer l3" data-m="0"><span>✔ 自動化流程</span></div>
+      <div class="layer base" data-m="1"><span>既有公文系統</span></div>
+    </div>
+    <div class="list">
+      <div class="ocard frag" data-c="0"><b>模組獨立分離：</b>分文規則、AI 模型、自動化流程各自獨立，調整單一模組不影響整體運作。</div>
+      <div class="ocard frag" data-c="1"><b>無縫介接既有系統：</b>無須砸重金大幅修改原機關系統，極大化降低導入陣痛期。</div>
+      <div class="ocard frag" data-c="2"><b>零商用授權綁定：</b>採用全開源 Python 開發，留存完整原始碼、軟體元件清單及操作說明，無 RPA 軟體版本綁定問題。</div>
+    </div>
+  </div>
+  <aside class="notes"><b>技術移轉及系統可擴充性：</b>1.模組化設計：將分文規則、AI模型及自動化流程分離設計。2.既有系統介接：無須大幅修改原系統。3.標準化移轉：採開源Python開發，無商用軟體授權限制，可於離線內網部署。4.後續功能擴充：例如承辦人新增規則、導入生成式AI輔助摘要及例外案件判斷。（滑鼠移到左側各層，可看到對應說明）</aside>
+</section>
+
+<!-- ============ 12 擴散藍圖 ============ -->
+<section class="slide" id="s12" data-title="賦能全政府的智慧行政藍圖">
+  <h2>從國稅局出發，賦能全政府的智慧行政藍圖</h2>
+  <div class="rings">
+    <svg class="rsvg" viewBox="0 0 520 520">
+      <defs><path id="arcO" d="M55 260 A205 205 0 0 1 465 260"/><path id="arcM" d="M123 260 A137 137 0 0 1 397 260"/></defs>
+      <circle class="ring" data-r="2" cx="260" cy="260" r="240" fill="#dbe7f5" stroke="#2766b0" stroke-width="3" stroke-dasharray="8 6"/>
+      <circle class="ring" data-r="1" cx="260" cy="260" r="170" fill="#b9d1ee" stroke="#2766b0" stroke-width="2"/>
+      <circle class="ring" data-r="0" cx="260" cy="260" r="95" fill="#2766b0" stroke="#fff" stroke-width="4"/>
+      <text font-size="22" font-weight="900" fill="#1f3557" pointer-events="none" text-anchor="middle"><textPath href="#arcO" startOffset="50%">第二層擴散：無限應用場景</textPath></text>
+      <text font-size="22" font-weight="900" fill="#1f3557" pointer-events="none" text-anchor="middle"><textPath href="#arcM" startOffset="50%">第一層擴散：客製化導入</textPath></text>
+      <text x="260" y="250" font-size="26" font-weight="900" fill="#fff" text-anchor="middle" pointer-events="none">核心：</text>
+      <text x="260" y="282" font-size="24" font-weight="900" fill="#fff" text-anchor="middle" pointer-events="none">公文分文</text>
+      <text x="260" y="312" font-size="20" fill="#fff" text-anchor="middle" pointer-events="none">（已實證）</text>
+    </svg>
+    <div class="rinfo">
+      <div class="it i1" data-r="0">北區國稅局 110-115 年完整實務優化經驗直接轉移。</div>
+      <div class="it i2" data-r="1">任何機關只需準備「自身歷史公文」重新訓練模型，調整對應承辦單位規則，即可快速上線。</div>
+      <div class="it i3" data-r="2"><div class="pills"><span>案件分類</span><span>信件分派</span><span>表單歸類</span><span>陳情案件分辦</span></div>架構可延伸至任何具備「大量文件＋內容判斷」特徵的行政作業。</div>
+    </div>
+  </div>
+  <aside class="notes"><b>成果複製規劃及跨機關適用情境：</b>1.彈性調整複製：各機關可依組織架構及分文需求，調整分文規則與承辦單位對應，並以自身歷史公文重新訓練模型。2.延伸應用情境：除公文分文外，亦可延伸至案件分類、信件分派、表單歸類及陳情案件分辦等。3.推廣分享：成果分別於110及112年至財政部財政資訊中心分享交流。（滑鼠移到圓環上，右側會對應亮起）</aside>
+</section>
+
+<!-- ============ 13 團隊 ============ -->
+<section class="slide" id="s13" data-title="團隊實力與政策響應">
+  <h2>團隊實力與政策響應：100% 自主開發與頂尖模型應用</h2>
+  <div class="team">
+    <div class="ocard frag"><div class="lbl">自主開發</div>
+      <svg class="medal" width="90" height="90" viewBox="0 0 70 70"><path d="M22 44l-8 22 12-6 6 10 6-18M48 44l8 22-12-6-6 10-6-18" fill="#e0a23a"/><path d="M35 4l9 18 20 3-14 14 3 20-18-9-18 9 3-20L6 25l20-3z" fill="#f2c14e" stroke="#c98a1e" stroke-width="2"/></svg>
+      <h3>零委外預算，全自主實作</h3>
+      <p>不依賴外部廠商，未編列任何委外技術開發預算。由公務同仁（我的神器超給力團隊）親自撰寫 Python、訓練 ML 模型，展現公務體系強大的數位轉型能量。</p>
+    </div>
+    <div class="ocard frag"><div class="lbl">頂尖模型</div>
+      <svg class="medal" width="90" height="90" viewBox="0 0 70 70"><path d="M35 4 60 13v20c0 16-11 27-25 33C21 60 10 49 10 33V13z" fill="#f2c14e" stroke="#c98a1e" stroke-width="2"/><path d="M23 35l9 9 16-18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>
+      <h3>採用數發部 AIEC 高分評測之非陸製模型</h3>
+      <p>大型語言模型採用 Claude-Opus-4.8（非陸製），經數位發展部 AIEC 評測：學測國文 90.49%、社會 85.94%、臺灣價值觀 80.00%，三項均達 80% 以上。</p>
+    </div>
+  </div>
+  <aside class="notes"><b>加分項：</b>(3分) 本案大型語言模型採用 Claude-Opus-4.8，屬非陸製AI模型，並經數位發展部AIEC評測，高中學測國文科90.49%、社會科85.94%及臺灣價值觀80.00%（AIEC「2026年10月評測結果」項次24，測試日期2026年6月17日）。(3分) 提案均由公務同仁自主實作，未編列任何委外技術開發預算。</aside>
+</section>
+
+<!-- ============ 14 結語 ============ -->
+<section class="slide" id="s14" style="isolation:isolate" data-title="結語：科技賦能，回歸服務本質">
+  <div class="q">我們將數十萬件的重複性判讀交給 AI，是為了讓每一位公務同仁，能將心力完整投入於高價值的民眾服務。</div>
+  <hr>
+  <h3>科技賦能，回歸服務本質</h3>
+  <p class="by">財政部北區國稅局「超級分文神器」── 兼具成效、安全與擴充性的政府 AI 卓越實踐。</p>
+  <aside class="notes">感謝聆聽。可按 O 開啟目錄，快速回到評審想再看的頁面。</aside>
+</section>
+
+</div></div>
+
+<div id="notesPanel" aria-live="polite"></div>
+<div id="overview"><h3>簡報目錄（點選跳頁，Esc 關閉）</h3><div id="ovGrid"></div></div>
+<div id="help">← → 換頁　O 目錄　N 講稿　F 全螢幕</div>
+<div id="bar">
+  <button id="bPrev" title="上一頁（←）">◀</button>
+  <span id="counter">1 / 14</span>
+  <button id="bNext" title="下一頁（→）">▶</button>
+  <button id="bOv" title="目錄（O）">☰</button>
+  <button id="bNotes" title="講稿（N）">講稿</button>
+  <button id="bFs" title="全螢幕（F）">⛶</button>
+</div>
+
+<script>
+(function(){
+  const stage=document.getElementById('stage');
+  const slides=[...document.querySelectorAll('.slide')];
+  const N=slides.length;
+  let cur=0, timers=[];
+
+  /* ---- scale stage to window ---- */
+  function fit(){
+    const s=Math.min(innerWidth/1280,innerHeight/720);
+    stage.style.transform='scale('+s+')';
+  }
+  addEventListener('resize',fit); fit();
+
+  /* ---- build pile of docs on slide 3 ---- */
+  const docs=document.getElementById('docs');
+  for(let i=0;i<108;i++){const d=document.createElement('i');d.style.animationDelay=(i*12)+'ms';docs.appendChild(d);}
+
+  /* ---- overview ---- */
+  const ovGrid=document.getElementById('ovGrid');
+  slides.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.innerHTML='<span>第 '+(i+1)+' 頁</span>'+s.dataset.title;
+    b.onclick=()=>{toggleOv(false);go(i);};
+    ovGrid.appendChild(b);
+  });
+  function toggleOv(force){
+    const o=document.getElementById('overview');
+    const open=force===undefined?!o.classList.contains('open'):force;
+    o.classList.toggle('open',open);
+    [...ovGrid.children].forEach((b,i)=>b.classList.toggle('cur',i===cur));
+  }
+
+  /* ---- helpers ---- */
+  function clearTimers(){timers.forEach(t=>{clearTimeout(t);clearInterval(t)});timers=[];}
+  const fmt=(v,dec)=>Number(v).toLocaleString('zh-TW',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  function countUp(el){
+    const to=parseFloat(el.dataset.count), dec=+(el.dataset.dec||0);
+    const pre=el.dataset.prefix||'', suf=el.dataset.suffix||'';
+    const small=el.querySelector('small'); const smallHTML=small?small.outerHTML:'';
+    const t0=performance.now(), dur=1400;
+    (function step(t){
+      const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+      el.innerHTML=pre+fmt(to*e,dec)+suf+smallHTML;
+      if(p<1) requestAnimationFrame(step);
+    })(t0);
+  }
+  const frags=s=>[...s.querySelectorAll('.frag')];
+
+  /* ---- navigation ---- */
+  function go(i,showAll){
+    i=Math.max(0,Math.min(N-1,i));
+    clearTimers();
+    slides.forEach((s,k)=>{s.classList.toggle('active',k===i);s.classList.toggle('past',k<i);});
+    cur=i;
+    frags(slides[i]).forEach(f=>f.classList.toggle('show',!!showAll));
+    document.getElementById('counter').textContent=(i+1)+' / '+N;
+    document.getElementById('progress').style.width=((i+1)/N*100)+'%';
+    document.getElementById('notesPanel').innerHTML='<b>第 '+(i+1)+' 頁講稿｜'+slides[i].dataset.title+'</b><br>'+(slides[i].querySelector('.notes')||{innerHTML:''}).innerHTML;
+    if(location.hash!=='#'+(i+1)) history.replaceState(null,'','#'+(i+1));
+    onEnter(i);
+  }
+  function next(){
+    const hidden=frags(slides[cur]).filter(f=>!f.classList.contains('show'));
+    if(hidden.length){hidden[0].classList.add('show');onFrag(cur,hidden[0]);return;}
+    if(cur<N-1) go(cur+1);
+  }
+  function prev(){ if(cur>0) go(cur-1,true); }
+
+  /* ---- per-slide behaviours ---- */
+  function onEnter(i){
+    const s=slides[i];
+    s.querySelectorAll('[data-count]').forEach(el=>{ if(!el.closest('.frag')) countUp(el); else if(el.closest('.frag').classList.contains('show')) countUp(el); });
+    if(s.id==='s4'){ s.querySelectorAll('.fill').forEach(f=>f.style.width='0'); s.querySelectorAll('.frag.show .fill').forEach(f=>f.style.width=f.dataset.w+'%'); }
+    if(s.id==='s5') resetArch();
+    if(s.id==='s10') startLoop();
+  }
+  function onFrag(i,f){
+    f.querySelectorAll('[data-count]').forEach(countUp);
+    f.querySelectorAll('.fill').forEach(x=>timers.push(setTimeout(()=>x.style.width=x.dataset.w+'%',200)));
+  }
+
+  /* S2 quadrant jump */
+  document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();go(+b.dataset.goto-1,true);}));
+
+  /* S5 architecture simulation */
+  const archIds=['n1','n2','n3','n4','n5','n6','n7','n8','a0','a1','a2','a3','a4'];
+  function resetArch(){archIds.forEach(id=>document.getElementById(id).classList.remove('on','miss'));document.getElementById('archMsg').textContent='點選按鈕，觀看一件公文的分文路徑';}
+  function runPath(path,msgs){
+    clearTimers();resetArch();
+    path.forEach((id,k)=>timers.push(setTimeout(()=>{
+      if(id.startsWith('!')){document.getElementById(id.slice(1)).classList.add('miss');}
+      else document.getElementById(id).classList.add('on');
+      if(msgs[k]) document.getElementById('archMsg').textContent=msgs[k];
+    },k*650)));
+  }
+  document.getElementById('runHit').onclick=e=>{e.stopPropagation();runPath(['n1','a0','n2','a1','n3','a4','n8'],
+    ['公文匯入系統','','比對「來文機關＋主旨」規則……','','✔ 規則命中，直接決定承辦單位','','✔ 程式自動派送至既有公文系統，完成分文']);};
+  document.getElementById('runMiss').onclick=e=>{e.stopPropagation();runPath(['n1','a0','!n2','n4','n5','a2','n6','a3','n7','a4','n8'],
+    ['公文匯入系統','','✖ 規則未命中，轉交第二道防線','AI 預測模型啟動','中文斷詞','','TF-IDF 擷取主旨特徵','','Linear SVM 預測承辦單位','','✔ 程式自動派送，完成分文']);};
+
+  /* S7 calculator */
+  const cMin=document.getElementById('cMin'), cWage=document.getElementById('cWage');
+  function calc(){
+    const hrs=574000*parseFloat(cMin.value)/60, cost=hrs*parseFloat(cWage.value)/10000;
+    document.getElementById('cMinV').textContent=parseFloat(cMin.value).toFixed(1);
+    document.getElementById('cWageV').textContent=cWage.value;
+    document.getElementById('cHrs').textContent=Math.round(hrs).toLocaleString('zh-TW');
+    document.getElementById('cCost').textContent=Math.round(cost).toLocaleString('zh-TW');
+  }
+  [cMin,cWage].forEach(x=>{x.addEventListener('input',calc);x.addEventListener('keydown',e=>e.stopPropagation());});
+  document.getElementById('cReset').onclick=e=>{e.stopPropagation();cMin.value=1.5;cWage.value=305;calc();};
+  calc();
+
+  /* S10 loop */
+  const lsteps=[...document.querySelectorAll('.lstep')];
+  const lcenter=document.getElementById('lcenter');
+  const lcText=['預測結果<br>僅供內部分派','人類把關<br>最終判斷','錯分可立即退回<br>重新分派','錯誤回饋<br>模型持續進化'];
+  function setLoop(k){lsteps.forEach((s,j)=>s.classList.toggle('on',j===k));lcenter.innerHTML=lcText[k];}
+  function startLoop(){let k=0;setLoop(0);timers.push(setInterval(()=>{k=(k+1)%4;setLoop(k);},2600));}
+  lsteps.forEach(s=>s.addEventListener('click',e=>{e.stopPropagation();clearTimers();setLoop(+s.dataset.i);}));
+
+  /* S11 module hover */
+  const mcards=[...document.querySelectorAll('#s11 .ocard')];
+  document.querySelectorAll('#s11 .layer').forEach(l=>{
+    l.addEventListener('mouseenter',()=>{const m=+l.dataset.m;mcards.forEach((c,j)=>c.classList.toggle('on',m===0?(j===0||j===2):j===1));});
+    l.addEventListener('mouseleave',()=>mcards.forEach(c=>c.classList.remove('on')));
+  });
+
+  /* S12 rings hover */
+  const rings=[...document.querySelectorAll('#s12 .ring')], rits=[...document.querySelectorAll('#s12 .it')];
+  function hiR(r){rings.forEach(c=>c.classList.toggle('dim',r!==null&&+c.dataset.r!==r));rits.forEach(t=>t.classList.toggle('on',r!==null&&+t.dataset.r===r));}
+  [...rings,...rits].forEach(el=>{el.addEventListener('mouseenter',()=>hiR(+el.dataset.r));el.addEventListener('mouseleave',()=>hiR(null));});
+
+  /* S8 persona tap */
+  document.querySelectorAll('.persona').forEach(p=>p.addEventListener('click',e=>{e.stopPropagation();p.classList.toggle('on');}));
+
+  /* ---- controls ---- */
+  function fs(){ if(!document.fullscreenElement) document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+  function notes(){ document.getElementById('notesPanel').classList.toggle('open'); }
+  document.getElementById('bPrev').onclick=e=>{e.stopPropagation();prev();};
+  document.getElementById('bNext').onclick=e=>{e.stopPropagation();next();};
+  document.getElementById('bOv').onclick=e=>{e.stopPropagation();toggleOv();};
+  document.getElementById('bNotes').onclick=e=>{e.stopPropagation();notes();};
+  document.getElementById('bFs').onclick=e=>{e.stopPropagation();fs();};
+
+  addEventListener('keydown',e=>{
+    const k=e.key;
+    if(document.getElementById('overview').classList.contains('open')){ if(k==='Escape'||k==='o'||k==='O') toggleOv(false); return; }
+    if(['ArrowRight','PageDown',' ','Enter','ArrowDown'].includes(k)){e.preventDefault();next();}
+    else if(['ArrowLeft','PageUp','ArrowUp','Backspace'].includes(k)){e.preventDefault();prev();}
+    else if(k==='Home') go(0); else if(k==='End') go(N-1,true);
+    else if(k==='f'||k==='F') fs(); else if(k==='n'||k==='N') notes(); else if(k==='o'||k==='O') toggleOv();
+  });
+  /* click on blank area = next */
+  document.getElementById('viewport').addEventListener('click',e=>{
+    if(e.target.closest('button,input,label,.lstep,.layer,.ring,.it,.persona')) return;
+    next();
+  });
+  /* swipe */
+  let tx=null;
+  addEventListener('touchstart',e=>{tx=e.touches[0].clientX;},{passive:true});
+  addEventListener('touchend',e=>{ if(tx===null) return; const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>50){dx<0?next():prev();} tx=null; });
+  addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1));if(n&&n-1!==cur) go(n-1,true);});
+
+  const start=parseInt(location.hash.slice(1));
+  go(start?start-1:0, !!start);
+})();
+</script>
+</body>
+</html>
